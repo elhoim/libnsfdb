@@ -40,6 +40,7 @@
 #include "../libnsfdb/libnsfdb_checksum.h"
 #include "../libnsfdb/libnsfdb_definitions.h"
 #include "../libnsfdb/libnsfdb_io_handle.h"
+#include "../libnsfdb/libnsfdb_rrv_bucket.h"
 #include "../libnsfdb/libnsfdb_rrv_bucket_descriptor.h"
 #include "../libnsfdb/nsfdb_bucket.h"
 #include "../libnsfdb/nsfdb_bucket_descriptor_block.h"
@@ -2260,6 +2261,639 @@ on_error:
 	return( 0 );
 }
 
+/* Creates an IO handle with 2 RRV buckets of 64 bytes: a non-data bucket at offset 0
+ * with 1 RRV value and a data bucket at offset 64 with 2 RRV values
+ * Returns 1 if successful or 0 if not
+ */
+int nsfdb_test_io_handle_create_rrv_buckets(
+     libnsfdb_io_handle_t **io_handle,
+     uint8_t *storage_data,
+     size_t storage_data_size,
+     libcerror_error_t **error )
+{
+	libnsfdb_rrv_bucket_descriptor_t *rrv_bucket_descriptor = NULL;
+	nsfdb_rrv_bucket_header_t *rrv_header                   = NULL;
+	uint8_t *bucket_data                                    = NULL;
+	uint32_t checksum_value                                 = 0;
+	int bucket_index                                        = 0;
+	int entry_index                                         = 0;
+	int segment_index                                       = 0;
+
+	if( memory_set(
+	     storage_data,
+	     0,
+	     storage_data_size ) == NULL )
+	{
+		return( 0 );
+	}
+	if( libnsfdb_io_handle_initialize(
+	     io_handle,
+	     error ) != 1 )
+	{
+		return( 0 );
+	}
+	( *io_handle )->rrv_bucket_size = 64;
+	( *io_handle )->file_size       = storage_data_size;
+
+	for( bucket_index = 0;
+	     bucket_index < 2;
+	     bucket_index++ )
+	{
+		bucket_data = &( storage_data[ bucket_index * 64 ] );
+		rrv_header  = (nsfdb_rrv_bucket_header_t *) bucket_data;
+
+		rrv_header->signature   = 0x06;
+		rrv_header->header_size = 0x20;
+
+		byte_stream_copy_from_uint32_little_endian(
+		 rrv_header->initial_rrv_identifier,
+		 (uint32_t) ( bucket_index + 1 ) * 0x00000100UL );
+
+		byte_stream_copy_from_uint32_little_endian(
+		 &( bucket_data[ 32 ] ),
+		 (uint32_t) 0x80000001UL );
+
+		byte_stream_copy_from_uint32_little_endian(
+		 &( bucket_data[ 36 ] ),
+		 (uint32_t) 1 );
+
+		/* The data bucket contains a second RRV value
+		 */
+		if( bucket_index == 1 )
+		{
+			byte_stream_copy_from_uint32_little_endian(
+			 &( bucket_data[ 40 ] ),
+			 (uint32_t) 0x80000001UL );
+
+			byte_stream_copy_from_uint32_little_endian(
+			 &( bucket_data[ 44 ] ),
+			 (uint32_t) 2 );
+		}
+		if( libnsfdb_checksum_calculate_little_endian_xor32(
+		     &checksum_value,
+		     &( bucket_data[ 32 ] ),
+		     32,
+		     0,
+		     error ) != 1 )
+		{
+			return( 0 );
+		}
+		byte_stream_copy_from_uint32_little_endian(
+		 rrv_header->checksum,
+		 checksum_value );
+
+		if( libnsfdb_rrv_bucket_descriptor_initialize(
+		     &rrv_bucket_descriptor,
+		     error ) != 1 )
+		{
+			return( 0 );
+		}
+		rrv_bucket_descriptor->type                   = ( bucket_index == 0 ) ? LIBNSFDB_RRV_BUCKET_TYPE_NON_DATA : LIBNSFDB_RRV_BUCKET_TYPE_DATA;
+		rrv_bucket_descriptor->initial_rrv_identifier = (uint32_t) ( bucket_index + 1 ) * 0x00000100UL;
+		rrv_bucket_descriptor->file_offset            = bucket_index * 64;
+
+		if( libcdata_array_append_entry(
+		     ( *io_handle )->rrv_bucket_descriptors,
+		     &entry_index,
+		     (intptr_t *) rrv_bucket_descriptor,
+		     error ) != 1 )
+		{
+			libnsfdb_rrv_bucket_descriptor_free(
+			 &rrv_bucket_descriptor,
+			 NULL );
+
+			return( 0 );
+		}
+		rrv_bucket_descriptor = NULL;
+	}
+	if( libfdata_vector_initialize(
+	     &( ( *io_handle )->rrv_bucket_vector ),
+	     ( *io_handle )->rrv_bucket_size,
+	     (intptr_t *) *io_handle,
+	     NULL,
+	     NULL,
+	     (int (*)(intptr_t *, intptr_t *, libfdata_vector_t *, libfdata_cache_t *, int, int, off64_t, size64_t, uint32_t, uint8_t, libcerror_error_t **)) &libnsfdb_io_handle_read_rrv_bucket,
+	     NULL,
+	     LIBFDATA_DATA_HANDLE_FLAG_NON_MANAGED,
+	     error ) != 1 )
+	{
+		return( 0 );
+	}
+	if( libfdata_vector_append_segment(
+	     ( *io_handle )->rrv_bucket_vector,
+	     &segment_index,
+	     0,
+	     0,
+	     ( *io_handle )->file_size,
+	     0,
+	     error ) != 1 )
+	{
+		return( 0 );
+	}
+	if( libfcache_cache_initialize(
+	     &( ( *io_handle )->rrv_bucket_cache ),
+	     4,
+	     error ) != 1 )
+	{
+		return( 0 );
+	}
+	return( 1 );
+}
+
+/* Calls the RRV value functions of the IO handle and checks they fail
+ * Returns 1 if successful or 0 if not
+ */
+int nsfdb_test_io_handle_rrv_values_fail(
+     libnsfdb_io_handle_t *io_handle,
+     libbfio_handle_t *file_io_handle,
+     uint32_t rrv_identifier )
+{
+	libcerror_error_t *error        = NULL;
+	libnsfdb_rrv_value_t *rrv_value = NULL;
+	int number_of_rrv_values        = 0;
+	int result                      = 0;
+
+	result = libnsfdb_io_handle_get_number_of_rrv_values(
+	          io_handle,
+	          file_io_handle,
+	          LIBNSFDB_NOTE_TYPE_ALL,
+	          &number_of_rrv_values,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libnsfdb_io_handle_get_rrv_value_by_index(
+	          io_handle,
+	          file_io_handle,
+	          LIBNSFDB_NOTE_TYPE_ALL,
+	          0,
+	          &rrv_value,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libnsfdb_io_handle_get_rrv_value_by_identifier(
+	          io_handle,
+	          file_io_handle,
+	          LIBNSFDB_NOTE_TYPE_ALL,
+	          rrv_identifier,
+	          &rrv_value,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+/* Tests the RRV value functions of the IO handle with missing and damaged values
+ * Returns 1 if successful or 0 if not
+ */
+int nsfdb_test_io_handle_rrv_values_errors(
+     void )
+{
+	uint8_t storage_data[ 128 ];
+
+	libbfio_handle_t *file_io_handle  = NULL;
+	libcdata_array_t *saved_array     = NULL;
+	libcerror_error_t *error          = NULL;
+	libnsfdb_io_handle_t *io_handle   = NULL;
+	libnsfdb_rrv_bucket_t *rrv_bucket = NULL;
+	libnsfdb_rrv_value_t *rrv_value   = NULL;
+	intptr_t *saved_entry             = NULL;
+	off64_t element_data_offset       = 0;
+	int number_of_rrv_values          = 0;
+	int restore_result                = 0;
+	int result                        = 0;
+
+	/* Initialize test
+	 */
+	result = nsfdb_test_io_handle_create_rrv_buckets(
+	          &io_handle,
+	          storage_data,
+	          128,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = nsfdb_test_open_file_io_handle(
+	          &file_io_handle,
+	          storage_data,
+	          128,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test retrieving the number of values per note type
+	 */
+	result = libnsfdb_io_handle_get_number_of_rrv_values(
+	          io_handle,
+	          file_io_handle,
+	          LIBNSFDB_NOTE_TYPE_ALL,
+	          &number_of_rrv_values,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "number_of_rrv_values",
+	 number_of_rrv_values,
+	 3 );
+
+	result = libnsfdb_io_handle_get_number_of_rrv_values(
+	          io_handle,
+	          file_io_handle,
+	          LIBNSFDB_NOTE_TYPE_DATA,
+	          &number_of_rrv_values,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "number_of_rrv_values",
+	 number_of_rrv_values,
+	 2 );
+
+	result = libnsfdb_io_handle_get_number_of_rrv_values(
+	          io_handle,
+	          file_io_handle,
+	          LIBNSFDB_NOTE_TYPE_NON_DATA,
+	          &number_of_rrv_values,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "number_of_rrv_values",
+	 number_of_rrv_values,
+	 1 );
+
+	/* Test retrieving a value by index with a note type filter
+	 */
+	result = libnsfdb_io_handle_get_rrv_value_by_index(
+	          io_handle,
+	          file_io_handle,
+	          LIBNSFDB_NOTE_TYPE_DATA,
+	          0,
+	          &rrv_value,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	NSFDB_TEST_ASSERT_EQUAL_UINT32(
+	 "rrv_value->rrv_identifier",
+	 rrv_value->rrv_identifier,
+	 (uint32_t) 0x00000200UL );
+
+	rrv_value = NULL;
+
+	result = libnsfdb_io_handle_get_rrv_value_by_index(
+	          io_handle,
+	          file_io_handle,
+	          LIBNSFDB_NOTE_TYPE_NON_DATA,
+	          0,
+	          &rrv_value,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	NSFDB_TEST_ASSERT_EQUAL_UINT32(
+	 "rrv_value->rrv_identifier",
+	 rrv_value->rrv_identifier,
+	 (uint32_t) 0x00000100UL );
+
+	/* Test with a RRV bucket that is missing its values
+	 */
+	result = libfdata_vector_get_element_value_at_offset(
+	          io_handle->rrv_bucket_vector,
+	          (intptr_t *) file_io_handle,
+	          (libfdata_cache_t *) io_handle->rrv_bucket_cache,
+	          0,
+	          &element_data_offset,
+	          (intptr_t **) &rrv_bucket,
+	          0,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	saved_array        = rrv_bucket->values;
+	rrv_bucket->values = NULL;
+
+	result = nsfdb_test_io_handle_rrv_values_fail(
+	          io_handle,
+	          file_io_handle,
+	          0x00000100UL );
+
+	rrv_bucket->values = saved_array;
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with a missing RRV bucket descriptor
+	 */
+	result = libcdata_array_get_entry_by_index(
+	          io_handle->rrv_bucket_descriptors,
+	          0,
+	          &saved_entry,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_set_entry_by_index(
+	          io_handle->rrv_bucket_descriptors,
+	          0,
+	          NULL,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = nsfdb_test_io_handle_rrv_values_fail(
+	          io_handle,
+	          file_io_handle,
+	          0x00000100UL );
+
+	restore_result = libcdata_array_set_entry_by_index(
+	                  io_handle->rrv_bucket_descriptors,
+	                  0,
+	                  saved_entry,
+	                  &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "restore_result",
+	 restore_result,
+	 1 );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with a missing RRV bucket descriptors array
+	 */
+	saved_array                       = io_handle->rrv_bucket_descriptors;
+	io_handle->rrv_bucket_descriptors = NULL;
+
+	result = nsfdb_test_io_handle_rrv_values_fail(
+	          io_handle,
+	          file_io_handle,
+	          0x00000100UL );
+
+	io_handle->rrv_bucket_descriptors = saved_array;
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with RRV buckets with an unsupported signature, where the identifier
+	 * is searched in the first and in the last bucket
+	 */
+	result = libfcache_cache_empty(
+	          io_handle->rrv_bucket_cache,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	storage_data[ 0 ]  = 0;
+	storage_data[ 64 ] = 0;
+
+	result = nsfdb_test_io_handle_rrv_values_fail(
+	          io_handle,
+	          file_io_handle,
+	          0x00000104UL );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libnsfdb_io_handle_get_rrv_value_by_identifier(
+	          io_handle,
+	          file_io_handle,
+	          LIBNSFDB_NOTE_TYPE_ALL,
+	          0x00000200UL,
+	          &rrv_value,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libnsfdb_io_handle_get_rrv_value_by_identifier(
+	          io_handle,
+	          file_io_handle,
+	          LIBNSFDB_NOTE_TYPE_ALL,
+	          0x00000204UL,
+	          &rrv_value,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test clear with a missing RRV bucket descriptors array
+	 */
+	saved_array                       = io_handle->rrv_bucket_descriptors;
+	io_handle->rrv_bucket_descriptors = NULL;
+
+	result = libnsfdb_io_handle_clear(
+	          io_handle,
+	          &error );
+
+	io_handle->rrv_bucket_descriptors = saved_array;
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test clear with a missing UNK table
+	 */
+	saved_array                      = io_handle->unique_name_key_table;
+	io_handle->unique_name_key_table = NULL;
+
+	result = libnsfdb_io_handle_clear(
+	          io_handle,
+	          &error );
+
+	io_handle->unique_name_key_table = saved_array;
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test that clear empties the arrays
+	 */
+	result = libnsfdb_io_handle_clear(
+	          io_handle,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_get_number_of_entries(
+	          io_handle->rrv_bucket_descriptors,
+	          &number_of_rrv_values,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "number_of_rrv_values",
+	 number_of_rrv_values,
+	 0 );
+
+	/* Clean up
+	 */
+	result = nsfdb_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libnsfdb_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libnsfdb_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT ) */
 
 /* The main program
@@ -2306,6 +2940,10 @@ int main(
 	NSFDB_TEST_RUN(
 	 "libnsfdb_io_handle_rrv_values",
 	 nsfdb_test_io_handle_rrv_values );
+
+	NSFDB_TEST_RUN(
+	 "libnsfdb_io_handle_rrv_values_errors",
+	 nsfdb_test_io_handle_rrv_values_errors );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT ) */
 

@@ -361,6 +361,106 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libnsfdb_compression_cx_decompress function with specific compressed data
+ * Returns 1 if successful or 0 if not
+ */
+int nsfdb_test_compression_cx_decompress_vectors(
+      void )
+{
+	/* The literals "abc", a tuple of size 2 with offset 3 and the end of data marker
+	 */
+	uint8_t compressed_data[ 10 ]      = {
+		0x16, 0x46, 0xcc, 0xd8, 0x03, 0x01, 0xfe, 0x03, 0x00, 0x00 };
+
+	/* A tuple tag bit in the last bit of the data
+	 */
+	uint8_t truncated_data[ 3 ]        = {
+		0x1f, 0x60, 0x80 };
+
+	uint8_t expected_data[ 8 ]         = {
+		'a', 'b', 'c', 'a', 'b', 0, 0, 0 };
+
+	uint8_t uncompressed_data[ 8 ]     = {
+		0, 0, 0, 0, 0, 0, 0, 0 };
+
+	libcerror_error_t *error           = NULL;
+	int result                         = 0;
+
+	/* Test regular cases
+	 */
+	result = libnsfdb_compression_cx_decompress(
+	          uncompressed_data,
+	          8,
+	          compressed_data,
+	          10,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = memory_compare(
+	          uncompressed_data,
+	          expected_data,
+	          8 );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Test error cases
+	 */
+	result = libnsfdb_compression_cx_decompress(
+	          uncompressed_data,
+	          8,
+	          compressed_data,
+	          0,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libnsfdb_compression_cx_decompress(
+	          uncompressed_data,
+	          8,
+	          truncated_data,
+	          3,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT ) */
 
 /* The main program
@@ -387,6 +487,10 @@ int main(
 	NSFDB_TEST_RUN(
 	 "libnsfdb_compression_cx_decompress_patterns",
 	 nsfdb_test_compression_cx_decompress_patterns );
+
+	NSFDB_TEST_RUN(
+	 "libnsfdb_compression_cx_decompress_vectors",
+	 nsfdb_test_compression_cx_decompress_vectors );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT ) */
 

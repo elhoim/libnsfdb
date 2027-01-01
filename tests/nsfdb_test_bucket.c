@@ -2012,6 +2012,289 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libnsfdb_bucket functions with missing values and many slots
+ * Returns 1 if successful or 0 if not
+ */
+int nsfdb_test_bucket_missing_values(
+     void )
+{
+	uint8_t bucket_data[ 160 ];
+
+	libcdata_array_t *bucket_index_array = NULL;
+	libcdata_array_t *saved_slots_array  = NULL;
+	libcerror_error_t *error             = NULL;
+	libnsfdb_bucket_slot_t *bucket_slot  = NULL;
+	libnsfdb_bucket_t *bucket            = NULL;
+	void *memset_result                  = NULL;
+	uint32_t number_of_slots             = 0;
+	int result                           = 0;
+
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+	int has_failed                       = 0;
+	int test_number                      = 0;
+#endif
+
+	/* Initialize test
+	 */
+	memset_result = memory_set(
+	                 bucket_data,
+	                 0,
+	                 160 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	result = libnsfdb_bucket_initialize(
+	          &bucket,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with a missing slots array
+	 */
+	saved_slots_array   = bucket->slots_array;
+	bucket->slots_array = NULL;
+
+	result = libnsfdb_bucket_get_number_of_slots(
+	          bucket,
+	          &number_of_slots,
+	          &error );
+
+	bucket->slots_array = saved_slots_array;
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	bucket->slots_array = NULL;
+
+	result = libnsfdb_bucket_get_slot(
+	          bucket,
+	          1,
+	          &bucket_slot,
+	          &error );
+
+	bucket->slots_array = saved_slots_array;
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test reading slots with a missing bucket index entry
+	 */
+	result = libcdata_array_initialize(
+	          &bucket_index_array,
+	          1,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libnsfdb_bucket_read_slots(
+	          bucket->slots_array,
+	          bucket_index_array,
+	          bucket_data,
+	          160,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libcdata_array_free(
+	          &bucket_index_array,
+	          NULL,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+
+	/* Test reading 40 bucket index entries and slots with realloc failing
+	 */
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		result = libcdata_array_initialize(
+		          &bucket_index_array,
+		          0,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		nsfdb_test_realloc_attempts_before_fail = test_number;
+
+		result = libnsfdb_bucket_read_index(
+		          bucket_index_array,
+		          40,
+		          bucket_data,
+		          160,
+		          &error );
+
+		has_failed = ( nsfdb_test_realloc_attempts_before_fail == -1 );
+
+		nsfdb_test_realloc_attempts_before_fail = -1;
+
+		if( has_failed == 0 )
+		{
+			break;
+		}
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libcdata_array_free(
+		          &bucket_index_array,
+		          (int (*)(intptr_t **, libcerror_error_t **)) &libnsfdb_bucket_index_entry_free,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		nsfdb_test_realloc_attempts_before_fail = test_number;
+
+		result = libnsfdb_bucket_read_slots(
+		          bucket->slots_array,
+		          bucket_index_array,
+		          bucket_data,
+		          160,
+		          &error );
+
+		has_failed = ( nsfdb_test_realloc_attempts_before_fail == -1 );
+
+		nsfdb_test_realloc_attempts_before_fail = -1;
+
+		if( has_failed == 0 )
+		{
+			break;
+		}
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libnsfdb_bucket_get_number_of_slots(
+	          bucket,
+	          &number_of_slots,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	NSFDB_TEST_ASSERT_EQUAL_UINT32(
+	 "number_of_slots",
+	 number_of_slots,
+	 40 );
+
+	result = libcdata_array_free(
+	          &bucket_index_array,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libnsfdb_bucket_index_entry_free,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_NSFDB_TEST_MEMORY ) */
+
+	/* Clean up
+	 */
+	result = libnsfdb_bucket_free(
+	          &bucket,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( bucket_index_array != NULL )
+	{
+		libcdata_array_free(
+		 &bucket_index_array,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libnsfdb_bucket_index_entry_free,
+		 NULL );
+	}
+	if( bucket != NULL )
+	{
+		libnsfdb_bucket_free(
+		 &bucket,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT ) */
 
 /* The main program
@@ -2058,6 +2341,10 @@ int main(
 	NSFDB_TEST_RUN(
 	 "libnsfdb_bucket_read_slots",
 	 nsfdb_test_bucket_read_slots );
+
+	NSFDB_TEST_RUN(
+	 "libnsfdb_bucket_missing_values",
+	 nsfdb_test_bucket_missing_values );
 
 	NSFDB_TEST_RUN(
 	 "libnsfdb_bucket_get_number_of_slots",

@@ -782,6 +782,135 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+
+/* Tests the libnsfdb_unique_name_key_table_read function with many keys and realloc failing
+ * Returns 1 if successful or 0 if not
+ */
+int nsfdb_test_unique_name_key_table_read_many_keys(
+     void )
+{
+	uint8_t unk_data[ 404 ];
+
+	libcdata_array_t *unique_name_key_table = NULL;
+	libcerror_error_t *error                = NULL;
+	void *memset_result                     = NULL;
+	ssize_t result                          = 0;
+	int has_failed                          = 0;
+	int number_of_entries                   = 0;
+	int test_number                         = 0;
+
+	/* Initialize test with 40 keys without a name
+	 */
+	memset_result = memory_set(
+	                 unk_data,
+	                 0,
+	                 404 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		result = libcdata_array_initialize(
+		          &unique_name_key_table,
+		          0,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 (int) result,
+		 1 );
+
+		nsfdb_test_realloc_attempts_before_fail = test_number;
+
+		result = libnsfdb_unique_name_key_table_read(
+		          unique_name_key_table,
+		          unk_data,
+		          404,
+		          40,
+		          0,
+		          &error );
+
+		has_failed = ( nsfdb_test_realloc_attempts_before_fail == -1 );
+
+		nsfdb_test_realloc_attempts_before_fail = -1;
+
+		if( has_failed != 0 )
+		{
+			NSFDB_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 (int) result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+		else
+		{
+			NSFDB_TEST_ASSERT_EQUAL_SSIZE(
+			 "result",
+			 result,
+			 (ssize_t) 404 );
+
+			result = libcdata_array_get_number_of_entries(
+			          unique_name_key_table,
+			          &number_of_entries,
+			          &error );
+
+			NSFDB_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 (int) result,
+			 1 );
+
+			NSFDB_TEST_ASSERT_EQUAL_INT(
+			 "number_of_entries",
+			 number_of_entries,
+			 40 );
+		}
+		result = libcdata_array_free(
+		          &unique_name_key_table,
+		          (int (*)(intptr_t **, libcerror_error_t **)) &libnsfdb_unique_name_key_free,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 (int) result,
+		 1 );
+
+		if( has_failed == 0 )
+		{
+			break;
+		}
+	}
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "has_failed",
+	 has_failed,
+	 0 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( unique_name_key_table != NULL )
+	{
+		libcdata_array_free(
+		 &unique_name_key_table,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libnsfdb_unique_name_key_free,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_NSFDB_TEST_MEMORY ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT ) */
 
 /* The main program
@@ -804,6 +933,14 @@ int main(
 	NSFDB_TEST_RUN(
 	 "libnsfdb_unique_name_key_table_read",
 	 nsfdb_test_unique_name_key_table_read );
+
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+
+	NSFDB_TEST_RUN(
+	 "libnsfdb_unique_name_key_table_read with many keys",
+	 nsfdb_test_unique_name_key_table_read_many_keys );
+
+#endif /* defined( HAVE_NSFDB_TEST_MEMORY ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT ) */
 

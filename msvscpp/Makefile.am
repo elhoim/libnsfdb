@@ -35,6 +35,8 @@ MSVSCPP_FILES = \
 	nsfdb_test_rrv_value/nsfdb_test_rrv_value.vcproj \
 	nsfdb_test_support/nsfdb_test_support.vcproj \
 	nsfdb_test_tools_getopt/nsfdb_test_tools_getopt.vcproj \
+	nsfdb_test_tools_nsfdbexport/nsfdb_test_tools_nsfdbexport.vcproj \
+	nsfdb_test_tools_nsfdbinfo/nsfdb_test_tools_nsfdbinfo.vcproj \
 	nsfdb_test_tools_output/nsfdb_test_tools_output.vcproj \
 	nsfdb_test_tools_signal/nsfdb_test_tools_signal.vcproj \
 	nsfdb_test_unique_name_key/nsfdb_test_unique_name_key.vcproj \

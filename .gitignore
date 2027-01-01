@@ -160,6 +160,8 @@ stamp-h[1-9]
 /tests/nsfdb_test_rrv_value
 /tests/nsfdb_test_support
 /tests/nsfdb_test_tools_getopt
+/tests/nsfdb_test_tools_nsfdbexport
+/tests/nsfdb_test_tools_nsfdbinfo
 /tests/nsfdb_test_tools_output
 /tests/nsfdb_test_tools_signal
 /tests/nsfdb_test_unique_name_key

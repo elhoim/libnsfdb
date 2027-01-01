@@ -28,6 +28,10 @@
 #include <stdlib.h>
 #endif
 
+#if defined( HAVE_UNISTD_H )
+#include <unistd.h>
+#endif
+
 #include "nsfdb_test_libcerror.h"
 #include "nsfdb_test_macros.h"
 #include "nsfdb_test_memory.h"
@@ -486,6 +490,75 @@ int nsfdb_test_log_handle(
 
 	libcerror_error_free(
 	 &error );
+
+#if defined( HAVE_UNISTD_H ) && !defined( WINAPI )
+
+	/* Test error closing a log stream of which the file descriptor was closed
+	 */
+	result = log_handle_initialize(
+	          &log_handle,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = log_handle_open(
+	          log_handle,
+	          _SYSTEM_STRING( "tmp_nsfdb_test_log_handle.log" ),
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Buffered data makes that closing the stream needs to write
+	 */
+	log_handle_printf(
+	 log_handle,
+	 "test" );
+
+	result = close(
+	          fileno(
+	           log_handle->log_stream ) );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = log_handle_close(
+	          log_handle,
+	          &error );
+
+	/* The stream is released by fclose even if it fails
+	 */
+	log_handle->log_stream = NULL;
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = log_handle_free(
+	          &log_handle,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_UNISTD_H ) && !defined( WINAPI ) */
 
 	remove(
 	 "tmp_nsfdb_test_log_handle.log" );

@@ -30,6 +30,8 @@
 #include "nsfdb_test_libcerror.h"
 #include "nsfdb_test_libnsfdb.h"
 #include "nsfdb_test_macros.h"
+#include "nsfdb_test_memory.h"
+#include "nsfdb_test_system.h"
 #include "nsfdb_test_unused.h"
 
 /* Tests the libnsfdb_notify_set_verbose function
@@ -192,6 +194,91 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+
+/* Tests the libnsfdb_notify functions with fclose failing
+ * Returns 1 if successful or 0 if not
+ */
+int nsfdb_test_notify_close_errors(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+	/* Initialize test
+	 */
+	result = libnsfdb_notify_stream_open(
+	          "notify_stream.log",
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with closing the stream opened by the library failing
+	 */
+	nsfdb_test_fclose_attempts_before_fail = 0;
+
+	result = libnsfdb_notify_set_stream(
+	          NULL,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	nsfdb_test_fclose_attempts_before_fail = 0;
+
+	result = libnsfdb_notify_stream_close(
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libnsfdb_notify_stream_close(
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	remove(
+	 "notify_stream.log" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_NSFDB_TEST_MEMORY ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -222,6 +309,14 @@ int main(
 	NSFDB_TEST_RUN(
 	 "libnsfdb_notify_stream_close",
 	 nsfdb_test_notify_stream_close )
+
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+
+	NSFDB_TEST_RUN(
+	 "libnsfdb_notify close errors",
+	 nsfdb_test_notify_close_errors )
+
+#endif /* defined( HAVE_NSFDB_TEST_MEMORY ) */
 
 	return( EXIT_SUCCESS );
 

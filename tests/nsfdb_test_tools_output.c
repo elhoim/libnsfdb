@@ -29,6 +29,7 @@
 #include "nsfdb_test_libcerror.h"
 #include "nsfdb_test_macros.h"
 #include "nsfdb_test_memory.h"
+#include "nsfdb_test_system.h"
 #include "nsfdb_test_unused.h"
 
 #include "../nsfdbtools/nsfdbtools_output.h"
@@ -228,6 +229,68 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+
+/* Tests the nsfdbtools_output_initialize function with setvbuf failing
+ * Returns 1 if successful or 0 if not
+ */
+int nsfdb_test_tools_output_initialize_errors(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+	/* Test with setvbuf failing for stdout and for stderr
+	 */
+	nsfdb_test_setvbuf_attempts_before_fail = 0;
+
+	result = nsfdbtools_output_initialize(
+	          _IONBF,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	nsfdb_test_setvbuf_attempts_before_fail = 1;
+
+	result = nsfdbtools_output_initialize(
+	          _IONBF,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_NSFDB_TEST_MEMORY ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -246,6 +309,14 @@ int main(
 	NSFDB_TEST_RUN(
 	 "nsfdbtools_output_initialize",
 	 nsfdb_test_tools_output_initialize );
+
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+
+	NSFDB_TEST_RUN(
+	 "nsfdbtools_output_initialize errors",
+	 nsfdb_test_tools_output_initialize_errors );
+
+#endif /* defined( HAVE_NSFDB_TEST_MEMORY ) */
 
 	NSFDB_TEST_RUN(
 	 "nsfdbtools_output_copyright_fprint",
