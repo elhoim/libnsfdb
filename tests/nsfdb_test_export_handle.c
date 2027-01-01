@@ -43,6 +43,14 @@
 #include "../nsfdbtools/export_handle.h"
 #include "../nsfdbtools/log_handle.h"
 
+#if defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT )
+#include "../libnsfdb/libnsfdb_file.h"
+#include "../libnsfdb/libnsfdb_io_handle.h"
+#include "../libnsfdb/libnsfdb_libcdata.h"
+#include "../libnsfdb/libnsfdb_note.h"
+#include "../libnsfdb/libnsfdb_unique_name_key.h"
+#endif
+
 /* Removes a test directory
  * Returns 1 if successful or 0 if not
  */
@@ -984,6 +992,12 @@ int nsfdb_test_export_handle_create_items_export_path(
 	libcerror_error_t *error       = NULL;
 	int result                     = 0;
 
+#if !defined( WINAPI )
+	system_character_t long_target_path[ 512 ];
+
+	size_t string_index            = 0;
+#endif
+
 	/* Test error cases
 	 */
 	result = export_handle_create_items_export_path(
@@ -1062,6 +1076,65 @@ int nsfdb_test_export_handle_create_items_export_path(
 	 result,
 	 1 );
 
+#if !defined( WINAPI )
+
+	/* Test error case where it cannot be determined if the items export path exists
+	 * because the name is longer than the file system supports
+	 */
+	for( string_index = 0;
+	     string_index < 511;
+	     string_index++ )
+	{
+		long_target_path[ string_index ] = (system_character_t) 'a';
+	}
+	long_target_path[ 511 ] = 0;
+
+	result = export_handle_initialize(
+	          &export_handle,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = export_handle_set_target_path(
+	          export_handle,
+	          long_target_path,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = export_handle_create_items_export_path(
+	          export_handle,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = export_handle_free(
+	          &export_handle,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* !defined( WINAPI ) */
+
 	nsfdb_test_export_handle_remove_directory(
 	 _SYSTEM_STRING( "tmp_nsfdb_test_export_handle.export" ) );
 
@@ -1088,6 +1161,11 @@ on_error:
 int nsfdb_test_export_handle_open_input(
       const system_character_t *source )
 {
+#if defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT )
+	libcdata_array_t *unique_name_key_table = NULL;
+	libnsfdb_internal_file_t *internal_file = NULL;
+#endif
+
 	export_handle_t *export_handle = NULL;
 	libcerror_error_t *error       = NULL;
 	int result                     = 0;
@@ -1246,6 +1324,69 @@ int nsfdb_test_export_handle_open_input(
 		 result,
 		 1 );
 	}
+#if defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT )
+
+	/* Test freeing an export handle with an input file that cannot be closed
+	 */
+	if( source != NULL )
+	{
+		result = export_handle_initialize(
+		          &export_handle,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = export_handle_open_input(
+		          export_handle,
+		          source,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		/* Closing the file fails without an UNK table
+		 */
+		internal_file                                   = (libnsfdb_internal_file_t *) export_handle->input_file;
+		unique_name_key_table                           = internal_file->io_handle->unique_name_key_table;
+		internal_file->io_handle->unique_name_key_table = NULL;
+
+		result = export_handle_free(
+		          &export_handle,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		NSFDB_TEST_ASSERT_IS_NULL(
+		 "export_handle",
+		 export_handle );
+
+		NSFDB_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libcdata_array_free(
+		          &unique_name_key_table,
+		          (int (*)(intptr_t **, libcerror_error_t **)) &libnsfdb_unique_name_key_free,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+#endif /* defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT ) */
+
 	return( 1 );
 
 on_error:
@@ -1260,6 +1401,15 @@ on_error:
 		 &export_handle,
 		 NULL );
 	}
+#if defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT )
+	if( unique_name_key_table != NULL )
+	{
+		libcdata_array_free(
+		 &unique_name_key_table,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libnsfdb_unique_name_key_free,
+		 NULL );
+	}
+#endif
 	return( 0 );
 }
 
@@ -1750,6 +1900,281 @@ on_error:
 	return( 0 );
 }
 
+#if defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT )
+
+/* Tests the export_handle_export_note_values function with a note that has values
+ * Returns 1 if successful or 0 if not
+ */
+int nsfdb_test_export_handle_export_note_values(
+      void )
+{
+	libnsfdb_internal_note_t internal_note;
+
+	export_handle_t *export_handle = NULL;
+	libcerror_error_t *error       = NULL;
+	int result                     = 0;
+	int verbose                    = 0;
+
+	/* Initialize test with a note that has 2 values
+	 */
+	if( memory_set(
+	     &internal_note,
+	     0,
+	     sizeof( libnsfdb_internal_note_t ) ) == NULL )
+	{
+		return( 0 );
+	}
+	result = libcdata_array_initialize(
+	          &( internal_note.values ),
+	          2,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = export_handle_initialize(
+	          &export_handle,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = export_handle_export_note_values(
+	          export_handle,
+	          (libnsfdb_note_t *) &internal_note,
+	          NULL,
+	          0,
+	          NULL,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	NSFDB_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test that the error of a note without values is printed and freed in verbose mode
+	 */
+	verbose            = libcnotify_verbose;
+	libcnotify_verbose = 1;
+
+	result = export_handle_export_note(
+	          export_handle,
+	          NULL,
+	          0,
+	          1,
+	          NULL,
+	          0,
+	          NULL,
+	          &error );
+
+	libcnotify_verbose = verbose;
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	NSFDB_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Clean up
+	 */
+	result = export_handle_free(
+	          &export_handle,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_free(
+	          &( internal_note.values ),
+	          NULL,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( export_handle != NULL )
+	{
+		export_handle_free(
+		 &export_handle,
+		 NULL );
+	}
+	if( internal_note.values != NULL )
+	{
+		libcdata_array_free(
+		 &( internal_note.values ),
+		 NULL,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT ) */
+
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+
+/* Tests the export_handle_export_notes function with malloc failing
+ * Returns 1 if successful or 0 if not
+ */
+int nsfdb_test_export_handle_export_notes_memory_errors(
+      const system_character_t *source )
+{
+	FILE *notify_stream            = NULL;
+	export_handle_t *export_handle = NULL;
+	libcerror_error_t *error       = NULL;
+	int has_failed                 = 0;
+	int result                     = 0;
+	int test_number                = 0;
+
+	/* Initialize test
+	 */
+	notify_stream = tmpfile();
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "notify_stream",
+	 notify_stream );
+
+	for( test_number = 0;
+	     test_number < 256;
+	     test_number++ )
+	{
+		result = export_handle_initialize(
+		          &export_handle,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		export_handle->notify_stream = notify_stream;
+
+		result = export_handle_open_input(
+		          export_handle,
+		          source,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		nsfdb_test_malloc_attempts_before_fail = test_number;
+
+		result = export_handle_export_notes(
+		          export_handle,
+		          export_handle->input_file,
+		          NULL,
+		          0,
+		          NULL,
+		          &error );
+
+		has_failed = ( nsfdb_test_malloc_attempts_before_fail == -1 );
+
+		nsfdb_test_malloc_attempts_before_fail = -1;
+
+		if( has_failed == 0 )
+		{
+			NSFDB_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		/* A failure to read the values of a note is not considered an error
+		 */
+		if( result != 1 )
+		{
+			NSFDB_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			NSFDB_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+		}
+		if( error != NULL )
+		{
+			libcerror_error_free(
+			 &error );
+		}
+		result = export_handle_close_input(
+		          export_handle,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+
+		result = export_handle_free(
+		          &export_handle,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		if( has_failed == 0 )
+		{
+			break;
+		}
+	}
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "has_failed",
+	 has_failed,
+	 0 );
+
+	fclose(
+	 notify_stream );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( export_handle != NULL )
+	{
+		export_handle_free(
+		 &export_handle,
+		 NULL );
+	}
+	if( notify_stream != NULL )
+	{
+		fclose(
+		 notify_stream );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_NSFDB_TEST_MEMORY ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1815,6 +2240,14 @@ int main(
 	 "export_handle_export_note",
 	 nsfdb_test_export_handle_export_note );
 
+#if defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT )
+
+	NSFDB_TEST_RUN(
+	 "export_handle_export_note_values",
+	 nsfdb_test_export_handle_export_note_values );
+
+#endif
+
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
 	if( source != NULL )
 	{
@@ -1827,6 +2260,15 @@ int main(
 		 "export_handle_export_notes",
 		 nsfdb_test_export_handle_export,
 		 source );
+
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+
+		NSFDB_TEST_RUN_WITH_ARGS(
+		 "export_handle_export_notes memory errors",
+		 nsfdb_test_export_handle_export_notes_memory_errors,
+		 source );
+
+#endif /* defined( HAVE_NSFDB_TEST_MEMORY ) */
 	}
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
 

@@ -49,6 +49,8 @@ check_PROGRAMS = \
 	nsfdb_test_rrv_value \
 	nsfdb_test_support \
 	nsfdb_test_tools_getopt \
+	nsfdb_test_tools_nsfdbexport \
+	nsfdb_test_tools_nsfdbinfo \
 	nsfdb_test_tools_output \
 	nsfdb_test_tools_signal \
 	nsfdb_test_unique_name_key \
@@ -203,6 +205,7 @@ nsfdb_test_file_SOURCES = \
 	nsfdb_test_libuna.h \
 	nsfdb_test_macros.h \
 	nsfdb_test_memory.c nsfdb_test_memory.h \
+	nsfdb_test_system.c nsfdb_test_system.h \
 	nsfdb_test_unused.h
 
 nsfdb_test_file_LDADD = \
@@ -232,8 +235,11 @@ nsfdb_test_info_handle_SOURCES = \
 nsfdb_test_info_handle_LDADD = \
 	@LIBCNOTIFY_LIBADD@ \
 	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
 	../libnsfdb/libnsfdb.la \
-	@LIBCERROR_LIBADD@
+	@LIBCTHREADS_LIBADD@ \
+	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@
 
 nsfdb_test_io_handle_SOURCES = \
 	nsfdb_test_functions.c nsfdb_test_functions.h \
@@ -342,7 +348,9 @@ nsfdb_test_notify_SOURCES = \
 	nsfdb_test_libcerror.h \
 	nsfdb_test_libnsfdb.h \
 	nsfdb_test_macros.h \
+	nsfdb_test_memory.c nsfdb_test_memory.h \
 	nsfdb_test_notify.c \
+	nsfdb_test_system.c nsfdb_test_system.h \
 	nsfdb_test_unused.h
 
 nsfdb_test_notify_LDADD = \
@@ -358,8 +366,11 @@ nsfdb_test_rrv_bucket_SOURCES = \
 	nsfdb_test_unused.h
 
 nsfdb_test_rrv_bucket_LDADD = \
+	@LIBCDATA_LIBADD@ \
 	../libnsfdb/libnsfdb.la \
-	@LIBCERROR_LIBADD@
+	@LIBCTHREADS_LIBADD@ \
+	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@
 
 nsfdb_test_rrv_bucket_descriptor_SOURCES = \
 	nsfdb_test_libcerror.h \
@@ -425,12 +436,75 @@ nsfdb_test_tools_getopt_LDADD = \
 	@LIBCNOTIFY_LIBADD@ \
 	@LIBCERROR_LIBADD@
 
+nsfdb_test_tools_nsfdbexport_CPPFLAGS = \
+	$(AM_CPPFLAGS) \
+	-Dmain=nsfdbexport_main \
+	-Dwmain=nsfdbexport_main
+
+nsfdb_test_tools_nsfdbexport_SOURCES = \
+	../nsfdbtools/export_handle.c ../nsfdbtools/export_handle.h \
+	../nsfdbtools/log_handle.c ../nsfdbtools/log_handle.h \
+	../nsfdbtools/nsfdbexport.c \
+	../nsfdbtools/nsfdbtools_getopt.c ../nsfdbtools/nsfdbtools_getopt.h \
+	../nsfdbtools/nsfdbtools_libcpath.h \
+	../nsfdbtools/nsfdbtools_output.c ../nsfdbtools/nsfdbtools_output.h \
+	../nsfdbtools/nsfdbtools_signal.c ../nsfdbtools/nsfdbtools_signal.h \
+	nsfdb_test_libcerror.h \
+	nsfdb_test_libcnotify.h \
+	nsfdb_test_libnsfdb.h \
+	nsfdb_test_macros.h \
+	nsfdb_test_memory.c nsfdb_test_memory.h \
+	nsfdb_test_system.c nsfdb_test_system.h \
+	nsfdb_test_tools_nsfdbexport.c \
+	nsfdb_test_unused.h
+
+nsfdb_test_tools_nsfdbexport_LDADD = \
+	@LIBFDATETIME_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libnsfdb/libnsfdb.la \
+	@LIBCERROR_LIBADD@ \
+	@LIBINTL@
+
+nsfdb_test_tools_nsfdbinfo_CPPFLAGS = \
+	$(AM_CPPFLAGS) \
+	-Dmain=nsfdbinfo_main \
+	-Dwmain=nsfdbinfo_main
+
+nsfdb_test_tools_nsfdbinfo_SOURCES = \
+	../nsfdbtools/info_handle.c ../nsfdbtools/info_handle.h \
+	../nsfdbtools/nsfdbinfo.c \
+	../nsfdbtools/nsfdbtools_getopt.c ../nsfdbtools/nsfdbtools_getopt.h \
+	../nsfdbtools/nsfdbtools_output.c ../nsfdbtools/nsfdbtools_output.h \
+	../nsfdbtools/nsfdbtools_signal.c ../nsfdbtools/nsfdbtools_signal.h \
+	nsfdb_test_libcerror.h \
+	nsfdb_test_libcnotify.h \
+	nsfdb_test_libnsfdb.h \
+	nsfdb_test_macros.h \
+	nsfdb_test_memory.c nsfdb_test_memory.h \
+	nsfdb_test_system.c nsfdb_test_system.h \
+	nsfdb_test_tools_nsfdbinfo.c \
+	nsfdb_test_unused.h
+
+nsfdb_test_tools_nsfdbinfo_LDADD = \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	../libnsfdb/libnsfdb.la \
+	@LIBCERROR_LIBADD@ \
+	@LIBINTL@
+
 nsfdb_test_tools_output_SOURCES = \
 	../nsfdbtools/nsfdbtools_i18n.h \
 	../nsfdbtools/nsfdbtools_output.c ../nsfdbtools/nsfdbtools_output.h \
 	nsfdb_test_libcerror.h \
 	nsfdb_test_macros.h \
 	nsfdb_test_memory.c nsfdb_test_memory.h \
+	nsfdb_test_system.c nsfdb_test_system.h \
 	nsfdb_test_tools_output.c \
 	nsfdb_test_unused.h
 
@@ -444,6 +518,7 @@ nsfdb_test_tools_signal_SOURCES = \
 	nsfdb_test_libcerror.h \
 	nsfdb_test_macros.h \
 	nsfdb_test_memory.c nsfdb_test_memory.h \
+	nsfdb_test_system.c nsfdb_test_system.h \
 	nsfdb_test_tools_signal.c \
 	nsfdb_test_unused.h
 

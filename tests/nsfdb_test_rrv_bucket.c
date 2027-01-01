@@ -1075,6 +1075,296 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libnsfdb_rrv_bucket value functions with missing values
+ * Returns 1 if successful or 0 if not
+ */
+int nsfdb_test_rrv_bucket_missing_values(
+      void )
+{
+	libcdata_array_t *saved_values    = NULL;
+	libcerror_error_t *error          = NULL;
+	libnsfdb_rrv_bucket_t *rrv_bucket = NULL;
+	libnsfdb_rrv_value_t *rrv_value   = NULL;
+	int entry_index                   = 0;
+	int number_of_rrv_values          = 0;
+	int result                        = 0;
+
+	/* Initialize test
+	 */
+	result = libnsfdb_rrv_bucket_initialize(
+	          &rrv_bucket,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with a missing RRV value
+	 */
+	result = libcdata_array_append_entry(
+	          rrv_bucket->values,
+	          &entry_index,
+	          NULL,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libnsfdb_rrv_bucket_get_value_by_identifier(
+	          rrv_bucket,
+	          0x00000100UL,
+	          &rrv_value,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test with a missing values array
+	 */
+	saved_values = rrv_bucket->values;
+
+	rrv_bucket->values = NULL;
+
+	result = libnsfdb_rrv_bucket_get_number_of_values(
+	          rrv_bucket,
+	          &number_of_rrv_values,
+	          &error );
+
+	rrv_bucket->values = saved_values;
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	rrv_bucket->values = NULL;
+
+	result = libnsfdb_rrv_bucket_get_value_by_index(
+	          rrv_bucket,
+	          0,
+	          &rrv_value,
+	          &error );
+
+	rrv_bucket->values = saved_values;
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	rrv_bucket->values = NULL;
+
+	result = libnsfdb_rrv_bucket_get_value_by_identifier(
+	          rrv_bucket,
+	          0x00000100UL,
+	          &rrv_value,
+	          &error );
+
+	rrv_bucket->values = saved_values;
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libnsfdb_rrv_bucket_free(
+	          &rrv_bucket,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( rrv_bucket != NULL )
+	{
+		libnsfdb_rrv_bucket_free(
+		 &rrv_bucket,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+
+/* Tests the libnsfdb_rrv_bucket_read function with many values and realloc failing
+ * Returns 1 if successful or 0 if not
+ */
+int nsfdb_test_rrv_bucket_read_many_values(
+      void )
+{
+	uint8_t rrv_bucket_data[ 352 ];
+
+	libcerror_error_t *error          = NULL;
+	libnsfdb_rrv_bucket_t *rrv_bucket = NULL;
+	void *memset_result               = NULL;
+	int entry_index                   = 0;
+	int has_failed                    = 0;
+	int number_of_rrv_values          = 0;
+	int result                        = 0;
+	int test_number                   = 0;
+
+	/* Initialize test with 40 bucket slot identifiers, the checksum is not set
+	 * since a mismatch is ignored
+	 */
+	memset_result = memory_set(
+	                 rrv_bucket_data,
+	                 0,
+	                 352 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	rrv_bucket_data[ 0 ] = 0x06;
+	rrv_bucket_data[ 1 ] = 0x20;
+
+	for( entry_index = 0;
+	     entry_index < 40;
+	     entry_index++ )
+	{
+		byte_stream_copy_from_uint32_little_endian(
+		 &( rrv_bucket_data[ 32 + ( entry_index * 8 ) ] ),
+		 (uint32_t) 0x80000001UL );
+	}
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		result = libnsfdb_rrv_bucket_initialize(
+		          &rrv_bucket,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		nsfdb_test_realloc_attempts_before_fail = test_number;
+
+		result = libnsfdb_rrv_bucket_read(
+		          rrv_bucket,
+		          rrv_bucket_data,
+		          352,
+		          &error );
+
+		has_failed = ( nsfdb_test_realloc_attempts_before_fail == -1 );
+
+		nsfdb_test_realloc_attempts_before_fail = -1;
+
+		if( has_failed != 0 )
+		{
+			NSFDB_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+		else
+		{
+			NSFDB_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = libnsfdb_rrv_bucket_get_number_of_values(
+			          rrv_bucket,
+			          &number_of_rrv_values,
+			          &error );
+
+			NSFDB_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			NSFDB_TEST_ASSERT_EQUAL_INT(
+			 "number_of_rrv_values",
+			 number_of_rrv_values,
+			 40 );
+		}
+		result = libnsfdb_rrv_bucket_free(
+		          &rrv_bucket,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		if( has_failed == 0 )
+		{
+			break;
+		}
+	}
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "has_failed",
+	 has_failed,
+	 0 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( rrv_bucket != NULL )
+	{
+		libnsfdb_rrv_bucket_free(
+		 &rrv_bucket,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_NSFDB_TEST_MEMORY ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT ) */
 
 /* The main program
@@ -1117,6 +1407,18 @@ int main(
 	NSFDB_TEST_RUN(
 	 "libnsfdb_rrv_bucket_get_value_by_identifier",
 	 nsfdb_test_rrv_bucket_get_value_by_identifier );
+
+	NSFDB_TEST_RUN(
+	 "libnsfdb_rrv_bucket_missing_values",
+	 nsfdb_test_rrv_bucket_missing_values );
+
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+
+	NSFDB_TEST_RUN(
+	 "libnsfdb_rrv_bucket_read with many values",
+	 nsfdb_test_rrv_bucket_read_many_values );
+
+#endif /* defined( HAVE_NSFDB_TEST_MEMORY ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT ) */
 

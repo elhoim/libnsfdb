@@ -363,8 +363,13 @@ int nsfdb_test_tools_getopt_usage_fprint(
 		{ 0, "source", "the source file" },
 	};
 
+	const nsfdbtools_option_t long_options[ ] = {
+		{ 0, "source_source_source_source_source_source_source_source_source_source_source_source_source", "the source file" },
+	};
+
 	const char *description = "Use nsfdbinfo to determine information about a "
 	                          "Notes Storage Facility (NSF) database file.";
+	char *string_segment    = NULL;
 	FILE *stream            = NULL;
 	ssize_t read_count      = 0;
 
@@ -501,6 +506,50 @@ int nsfdb_test_tools_getopt_usage_fprint(
 	 "read_count",
 	 read_count,
 	 (ssize_t) 0 );
+
+	fclose(
+	 stream );
+
+	/* Test usage output with an argument name that does not fit on the line
+	 */
+	stream = tmpfile();
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "stream",
+	 stream );
+
+	if( stream == NULL )
+	{
+		goto on_error;
+	}
+	nsfdbtools_getopt_usage_fprint(
+	 stream,
+	 "nsfdbinfo",
+	 description,
+	 long_options,
+	 1 );
+
+	rewind(
+	 stream );
+
+	read_count = (ssize_t) fread(
+	                        buffer,
+	                        1,
+	                        ( sizeof( buffer ) - 1 ),
+	                        stream );
+
+	buffer[ read_count ] = 0;
+
+	/* The name is printed on a new line, indented with the length of "Usage: nsfdbinfo"
+	 */
+	string_segment = narrow_string_search_string(
+	                  (char *) buffer,
+	                  "\n                 source_source_source_source_source_source_source_source_source_source_source_source_source",
+	                  4096 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "string_segment",
+	 string_segment );
 
 	fclose(
 	 stream );

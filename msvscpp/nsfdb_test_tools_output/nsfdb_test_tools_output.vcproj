@@ -184,6 +184,10 @@
 				>
 			</File>
 			<File
+				RelativePath="..\..\tests\nsfdb_test_system.c"
+				>
+			</File>
+			<File
 				RelativePath="..\..\tests\nsfdb_test_tools_output.c"
 				>
 			</File>
@@ -211,6 +215,10 @@
 			</File>
 			<File
 				RelativePath="..\..\tests\nsfdb_test_memory.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\nsfdb_test_system.h"
 				>
 			</File>
 			<File

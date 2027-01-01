@@ -29,6 +29,7 @@
 #include "nsfdb_test_libcerror.h"
 #include "nsfdb_test_macros.h"
 #include "nsfdb_test_memory.h"
+#include "nsfdb_test_system.h"
 #include "nsfdb_test_unused.h"
 
 #include "../nsfdbtools/nsfdbtools_signal.h"
@@ -115,6 +116,67 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+
+/* Tests the nsfdbtools_signal functions with signal failing
+ * Returns 1 if successful or 0 if not
+ */
+int nsfdb_test_tools_signal_errors(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+	/* Test with attaching and detaching the signal handler failing
+	 */
+	nsfdb_test_signal_attempts_before_fail = 0;
+
+	result = nsfdbtools_signal_attach(
+	          &nsfdb_test_tools_signal_handler,
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	nsfdb_test_signal_attempts_before_fail = 0;
+
+	result = nsfdbtools_signal_detach(
+	          &error );
+
+	NSFDB_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	NSFDB_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_NSFDB_TEST_MEMORY ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -133,6 +195,14 @@ int main(
 	NSFDB_TEST_RUN(
 	 "nsfdbtools_signal_attach and nsfdbtools_signal_detach",
 	 nsfdb_test_tools_signal );
+
+#if defined( HAVE_NSFDB_TEST_MEMORY )
+
+	NSFDB_TEST_RUN(
+	 "nsfdbtools_signal errors",
+	 nsfdb_test_tools_signal_errors );
+
+#endif /* defined( HAVE_NSFDB_TEST_MEMORY ) */
 
 	return( EXIT_SUCCESS );
 

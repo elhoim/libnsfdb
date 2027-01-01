@@ -37,6 +37,13 @@
 
 #include "../nsfdbtools/info_handle.h"
 
+#if defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT )
+#include "../libnsfdb/libnsfdb_file.h"
+#include "../libnsfdb/libnsfdb_io_handle.h"
+#include "../libnsfdb/libnsfdb_libcdata.h"
+#include "../libnsfdb/libnsfdb_unique_name_key.h"
+#endif
+
 /* Tests the info_handle_initialize function
  * Returns 1 if successful or 0 if not
  */
@@ -380,6 +387,11 @@ on_error:
 int nsfdb_test_info_handle_open_input(
       const system_character_t *source )
 {
+#if defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT )
+	libcdata_array_t *unique_name_key_table = NULL;
+	libnsfdb_internal_file_t *internal_file = NULL;
+#endif
+
 	info_handle_t *info_handle = NULL;
 	libcerror_error_t *error   = NULL;
 	int result                 = 0;
@@ -506,6 +518,69 @@ int nsfdb_test_info_handle_open_input(
 		 result,
 		 1 );
 	}
+#if defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT )
+
+	/* Test freeing an info handle with an input file that cannot be closed
+	 */
+	if( source != NULL )
+	{
+		result = info_handle_initialize(
+		          &info_handle,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = info_handle_open_input(
+		          info_handle,
+		          source,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		/* Closing the file fails without an UNK table
+		 */
+		internal_file                                   = (libnsfdb_internal_file_t *) info_handle->input_file;
+		unique_name_key_table                           = internal_file->io_handle->unique_name_key_table;
+		internal_file->io_handle->unique_name_key_table = NULL;
+
+		result = info_handle_free(
+		          &info_handle,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		NSFDB_TEST_ASSERT_IS_NULL(
+		 "info_handle",
+		 info_handle );
+
+		NSFDB_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libcdata_array_free(
+		          &unique_name_key_table,
+		          (int (*)(intptr_t **, libcerror_error_t **)) &libnsfdb_unique_name_key_free,
+		          &error );
+
+		NSFDB_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+#endif /* defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT ) */
+
 	return( 1 );
 
 on_error:
@@ -520,6 +595,15 @@ on_error:
 		 &info_handle,
 		 NULL );
 	}
+#if defined( __GNUC__ ) && !defined( LIBNSFDB_DLL_IMPORT )
+	if( unique_name_key_table != NULL )
+	{
+		libcdata_array_free(
+		 &unique_name_key_table,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libnsfdb_unique_name_key_free,
+		 NULL );
+	}
+#endif
 	return( 0 );
 }
 
